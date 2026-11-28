@@ -45,8 +45,8 @@ def update_me():
 
     if "email" in updates:
         email = updates["email"]
-        if not isinstance(email, str) or not email.strip() or "@" not in email:
-            return error_response("validation_error", "email must be a valid email address", 400)
+        if not isinstance(email, str) or not email.strip() or "@" not in email or len(email.strip()) > 255:
+            return error_response("validation_error", "email must be a valid email address (max 255 characters)", 400)
 
         email = email.strip().lower()
 
