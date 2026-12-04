@@ -1,17 +1,24 @@
-@host = http://localhost:5000
+# Requires the Docker Compose stack running and migrations applied:
+#   docker compose up -d
+#   docker compose exec web flask db upgrade
+@host = http://localhost:8000
+
 
 ### Health check
 GET {{host}}/health
+
 
 
 ### Register
 POST {{host}}/auth/register
 Content-Type: application/json
 
+
 {
   "email": "hiker2@example.com",
   "password": "longenough2"
 }
+
 
 
 ### Login
@@ -19,15 +26,18 @@ Content-Type: application/json
 POST {{host}}/auth/login
 Content-Type: application/json
 
+
 {
   "email": "hiker2@example.com",
   "password": "longenough2"
 }
 
 
+
 ### Login with wrong password (expect 401)
 POST {{host}}/auth/login
 Content-Type: application/json
+
 
 {
   "email": "hiker2@example.com",
@@ -35,9 +45,11 @@ Content-Type: application/json
 }
 
 
+
 ### My profile
 GET {{host}}/auth/me
 Authorization: Bearer {{login.response.body.access_token}}
+
 
 
 ### Add a trail
@@ -45,6 +57,7 @@ Authorization: Bearer {{login.response.body.access_token}}
 POST {{host}}/trails
 Authorization: Bearer {{login.response.body.access_token}}
 Content-Type: application/json
+
 
 {
   "name": "Loch Raven Reservoir Loop",
@@ -56,9 +69,11 @@ Content-Type: application/json
 }
 
 
+
 ### Get my trails
 GET {{host}}/trails
 Authorization: Bearer {{login.response.body.access_token}}
+
 
 
 ### Get one trail
@@ -66,14 +81,17 @@ GET {{host}}/trails/{{addTrail.response.body.id}}
 Authorization: Bearer {{login.response.body.access_token}}
 
 
+
 ### Update a trail
 PATCH {{host}}/trails/{{addTrail.response.body.id}}
 Authorization: Bearer {{login.response.body.access_token}}
 Content-Type: application/json
 
+
 {
   "priority": true
 }
+
 
 
 ### Delete a trail
@@ -81,13 +99,16 @@ DELETE {{host}}/trails/{{addTrail.response.body.id}}
 Authorization: Bearer {{login.response.body.access_token}}
 
 
+
 ### Nonexistent trail (expect 404)
 GET {{host}}/trails/99999
 Authorization: Bearer {{login.response.body.access_token}}
 
 
+
 ### No token (expect 401)
 GET {{host}}/trails
+
 
 
 ### Admin ping (expect 403 for a normal user)
