@@ -1,10 +1,11 @@
+@host = http://localhost:5000
+
 ### Health check
-GET http://localhost:5000/health
+GET {{host}}/health
 
 
-### Login
-# @name login
-POST http://localhost:5000/auth/login
+### Register
+POST {{host}}/auth/register
 Content-Type: application/json
 
 {
@@ -13,21 +14,82 @@ Content-Type: application/json
 }
 
 
-### Get my trails (JWT protected)
-GET http://localhost:5000/trails
-Authorization: Bearer {{login.response.body.access_token}}
+### Login
+# @name login
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "hiker2@example.com",
+  "password": "longenough2"
+}
+
+
+### Login with wrong password (expect 401)
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "hiker2@example.com",
+  "password": "wrongpassword"
+}
+
 
 ### My profile
-GET http://localhost:5000/auth/me
+GET {{host}}/auth/me
 Authorization: Bearer {{login.response.body.access_token}}
 
 
 ### Add a trail
-POST http://localhost:5000/trails
+# @name addTrail
+POST {{host}}/trails
 Authorization: Bearer {{login.response.body.access_token}}
 Content-Type: application/json
 
 {
   "name": "Loch Raven Reservoir Loop",
-  "difficulty": "easy"
+  "location": "Baltimore County, MD",
+  "distance_miles": 6.5,
+  "difficulty": "easy",
+  "notes": "Good for a morning hike",
+  "priority": false
 }
+
+
+### Get my trails
+GET {{host}}/trails
+Authorization: Bearer {{login.response.body.access_token}}
+
+
+### Get one trail
+GET {{host}}/trails/{{addTrail.response.body.id}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+
+### Update a trail
+PATCH {{host}}/trails/{{addTrail.response.body.id}}
+Authorization: Bearer {{login.response.body.access_token}}
+Content-Type: application/json
+
+{
+  "priority": true
+}
+
+
+### Delete a trail
+DELETE {{host}}/trails/{{addTrail.response.body.id}}
+Authorization: Bearer {{login.response.body.access_token}}
+
+
+### Nonexistent trail (expect 404)
+GET {{host}}/trails/99999
+Authorization: Bearer {{login.response.body.access_token}}
+
+
+### No token (expect 401)
+GET {{host}}/trails
+
+
+### Admin ping (expect 403 for a normal user)
+GET {{host}}/admin/ping
+Authorization: Bearer {{login.response.body.access_token}}
