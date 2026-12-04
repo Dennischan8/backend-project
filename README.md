@@ -102,4 +102,80 @@ This confirms that one user cannot see or change another user's trail.
 
 ### Troubleshooting
 - `500` on `/auth/register` or `/auth/login`, with `relation "users" does not exist` in `docker compose logs web`: the migrations have not been run. Run `docker compose exec web flask db upgrade`.
-- Port 5432 is already in use: change the host side of the `db` port mapping, for example
+- Port 5432 is already in use: change the host side of the `db` port mapping, for example `"5433:5432"`.
+- Port 8000 is already in use: stop whatever else is using it, or change the host side of the `web` mapping. Also stop any other copy of this project that is still running.
+- `web` can't connect to the database: check that the `POSTGRES_*` values match the ones the volume was first created with.
+- `401` with "missing or invalid token": the token variable is empty (for example, you opened a new terminal tab) or the token has expired. Log in again and re-save it.
+
+## Authentication & authorization
+
+### Register: `POST /auth/register`
+- Body: `email` (valid, max 255 chars), `password` (8–128 chars)
+- Success: 201 with `id`, `email`, `created_at`
+- Stores only a password hash, via `user.set_password()`.
+
+### Login: `POST /auth/login`
+- Body: `email`, `password`
+- Success: 200 with a JWT access token (HS256) with `sub` (user id), `role`, `exp`. Tokens expire after about 1 hour, so log in again to get a new one.
+- Wrong email or password: 401 `{"error": "invalid credentials"}` (no `message` field).
+
+### Auth rules
+- Missing, expired, or invalid token → 401 with `{"error": "unauthorized", "message": "missing or invalid token"}`
+- All `/trails` routes and `/auth/me` require a valid token.
+- Trail access is owner-scoped: each user only sees and changes their own trails.
+- Other users' trails behave as if they don't exist → 404 `{"error": "not_found", "message": "trail not found"}`. The response is the same for a trail that doesn't exist and one that belongs to someone else, so it does not reveal which trails exist.
+
+### Admin route: `GET /admin/ping`
+- Normal users → 403 `{"error": "forbidden", "message": "admin access required"}`
+- Admins → 200 `{"admin": "<email>", "status": "ok"}`
+
+## User endpoints
+- `GET /auth/me`: returns the current user profile (id, email, created_at).
+- `PATCH /auth/me`: updates the current user. Allowed field: `email` (valid address, max 255 characters, stored lowercase). Other fields are ignored.
+  - Success → 200 with the updated profile.
+  - Body isn't a JSON object, or has no `email` → 400 `{"error": "validation_error", ...}`
+  - Invalid email → 400 `validation_error`.
+  - Email already used by another user → 409 `{"error": "validation_error", "message": "email already taken"}`
+
+## Trail endpoints (owner-scoped)
+
+All require `Authorization: Bearer <token>` and operate only on the current user's trails.
+
+### `POST /trails`
+Creates a trail owned by the current user. Returns 201 with the trail JSON: id, name, location, distance_miles, difficulty, notes, priority and created_at.
+
+### `GET /trails` (paginated)
+Returns the current user's trails, ordered by id ascending.
+
+Query params:
+- `page`: positive integer, default 1
+- `per_page`: positive integer, default 10, maximum 50
+- Invalid values (non-numeric, zero, negative, or `per_page` over 50) → 400 `{"error": "bad_request", "message": ...}`. Values over the maximum are rejected, not clamped.
+- A page past the last one → 200 with an empty `items` list.
+
+Response (200):
+```json
+{
+  "items": [],
+  "page": 1,
+  "per_page": 10,
+  "total": 25,
+  "pages": 3
+}
+```
+
+### `GET /trails/<id>`
+- Owned trail → 200 with the trail JSON.
+- Missing or another user's trail → 404 `{"error": "not_found", "message": "trail not found"}`
+- Non-numeric id (for example `/trails/abc`) → 404 `{"error": "not_found", "message": "resource not found"}`
+
+### `PATCH /trails/<id>`
+Partially updates an owned trail. Send a JSON object with any of: `name`, `location`, `distance_miles`, `difficulty`, `notes`, `priority`. Fields you don't send are unchanged, and unknown fields are ignored.
+
+- Success → 200 with the updated trail JSON.
+- Missing or another user's trail → 404 `{"error": "not_found", "message": "trail not found"}`
+- Body isn't a JSON object, or contains no updatable fields → 400 `{"error": "validation_error", ...}`
+- Invalid values → 400 `validation_error`: `name` must be a non-empty string, `distance_miles` a non-negative number, `difficulty` one of `easy`, `moderate`, `hard`, and `priority` true or false. `location`, `distance_miles`, `difficulty` and `notes` may be `null`.
+
+### `DELETE /trails/<id>`
+Deletes an owned trail. Returns 204 on success, or 404 as above.
