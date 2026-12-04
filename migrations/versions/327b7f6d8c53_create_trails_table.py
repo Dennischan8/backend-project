@@ -26,7 +26,7 @@ def upgrade():
     sa.Column('distance_miles', sa.Float(), nullable=True),
     sa.Column('difficulty', sa.String(length=20), nullable=True),
     sa.Column('notes', sa.Text(), nullable=True),
-    sa.Column('priority', sa.Boolean(), server_default=sa.text('0'), nullable=False),
+    sa.Column('priority', sa.Boolean(), server_default=sa.text("false"), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
     sa.ForeignKeyConstraint(['owner_id'], ['users.id'], ),
     sa.PrimaryKeyConstraint('id')
