@@ -23,20 +23,22 @@
   committed
 - Docker Compose env vars: POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB,
   JWT_SECRET, APP_ENV. Compose builds DATABASE_URL with host "db".
-- Dev DB: PostgreSQL 16 in Docker; SQLite at instance/dev.db for local
-  non-Docker dev
+- Databases: Docker uses PostgreSQL 16; local non-Docker dev uses SQLite at
+  instance/dev.db
 - Run locally: export FLASK_APP='backend_project:create_app("development")'
-  then flask run --debug
-- Run with Docker: docker compose up --build
+  then flask run --debug (port 5000)
+- Run with Docker: docker compose up --build (port 8000)
 - Added psycopg[binary]==3.2.1 to requirements.txt
 
 ## Docker
 - Dockerfile (repo root): python:3.12-slim, APP_ENV=production, EXPOSE 8000
 - Startup command: gunicorn -w 4 -b 0.0.0.0:8000 wsgi:app
-- docker-compose.yml (repo root): app + PostgreSQL 16 with a healthcheck; no
-  command override, so the Dockerfile CMD is used
-- Migrations run via: <where>
-- Host port mapping: <e.g. 5000:8000>
+- docker-compose.yml (repo root): web + PostgreSQL 16 db with a healthcheck;
+  no command override, so the Dockerfile CMD is used
+- Migrations run via: manually, `docker compose exec web flask db upgrade`
+  after the containers are up (documented in README.md)
+- Host port mapping: 8000:8000 (host port 8000 to gunicorn's port 8000 in the
+  container); Postgres published on 5432:5432
 - Verified from a clean start: Postgres healthy, migrations ran, /health OK,
   register/login/trail create/list worked, data survived compose down/up
 
@@ -50,13 +52,14 @@
 
 ## Migrations
 - a94178aec5c4 creates users, 854d2a20484a adds role, 327b7f6d8c53 creates
-  trails. All applied to instance/dev.db.
+  trails. Applied to instance/dev.db (SQLite) and to Postgres in Compose via
+  flask db upgrade.
 - 327b7f6d8c53 now uses server_default=sa.text("false") for priority, because
   the old '0' default fails on Postgres boolean columns; false works on SQLite too.
 
 ## Auth
-- Register: validates input, lowercases the email, 409 on duplicate, stores a
-  scrypt hash, returns 201.
+- Register: validates input (email max 255, password 8 to 128), lowercases the
+  email, 409 on duplicate, stores a scrypt hash via set_password(), returns 201.
 - Login: generic 401 {"error": "invalid credentials"} for a missing user or
   wrong password. Success returns an HS256 JWT with sub (str(user.id)), role,
   and exp. Secret and lifetime are read from app config.
@@ -73,7 +76,8 @@
   discarding its token. Expiry limits how long a stolen token is usable.
 - Errors use {"error": "<code>", "message": "..."} (login's generic 401 is
   the one exception, with no message). Bad page/per_page query params use the
-  code bad_request; other 400s use validation_error.
+  code bad_request; other 400s use validation_error. Unknown URLs (such as
+  /trails/banana) return a JSON 404.
 
 ## Routes and files (all in backend_project/)
 - auth.py (auth_bp, /auth): POST /register, POST /login
@@ -98,15 +102,16 @@
 
 ## Docs
 - docs/curl_commands.md: curl reference for every route, including the
-  cross-user 404 cases (needs updating for the paginated GET /trails)
+  cross-user 404 cases and paginated GET /trails
 - README.md: Docker setup, environment variables table, API overview
-- api.http: REST Client requests for every route
+- api.http: REST Client requests (port 5000 for non-Docker; use 8000 for Compose)
 
 ## Git
 - Unit 1: unit1-setup, pushed
 - Unit 2: feature/unit-2-auth, pushed
 - Unit 3: feature/unit-3-core-resource, pushed. No PR into main yet.
-- Unit 4: feature/unit-4-docker, pushed. No PR into main yet.
+- Unit 4: feature/unit-4-docker (Dockerfile, wsgi.py, Compose), pushed. No PR
+  into main yet.
 
 ## Refactor log
 - Moved GET/PATCH /auth/me from auth.py into a new users.py blueprint with
@@ -114,12 +119,3 @@
   endpoint names changed (auth.me -> users.me, auth.update_me ->
   users.update_me).
 
-## Next / pending
-- Next step: open PRs into main, then deploy the container (e.g. Render with
-  a Neon Postgres), setting DATABASE_URL and JWT_SECRET and running
-  flask db upgrade on deploy
-- Update docs/curl_commands.md for the paginated GET /trails response
-- Length caps: email 255, password 128 (the README says this is done; verify)
-- register() could use user.set_password()
-- Non-numeric trail IDs (like /trails/banana) return Flask's default HTML 404
-  instead of the JSON error shape
