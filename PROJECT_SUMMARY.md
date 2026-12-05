@@ -109,8 +109,8 @@
 ## Git
 - Unit 1: unit1-setup, pushed
 - Unit 2: feature/unit-2-auth, pushed
-- Unit 3: feature/unit-3-core-resource, pushed. No PR into main yet.
-- Unit 4: feature/unit-4-docker (Dockerfile, wsgi.py, Compose), pushed. No PR
+- Unit 3: feature/unit-3-core-resource, merged into main
+- Unit 4: feature/unit-4-docker (Dockerfile, wsgi.py, Compose), merged into main
   into main yet.
 
 ## Refactor log
