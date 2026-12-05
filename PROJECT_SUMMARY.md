@@ -119,3 +119,7 @@
   endpoint names changed (auth.me -> users.me, auth.update_me ->
   users.update_me).
 
+## Deployment
+- Live on Render (Docker), database on Neon Postgres: https://backend-project-md-trails.onrender.com
+- Env vars set in Render: DATABASE_URL, JWT_SECRET, APP_ENV=production
+- Migrations: ran flask db upgrade manually from my Mac with DATABASE_URL pointed at Neon
